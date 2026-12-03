@@ -1,0 +1,4 @@
+requirements.txt
+*.py
+prayer.db
+failed.txt
