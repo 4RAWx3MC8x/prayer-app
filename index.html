@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مواقيت الصلاة</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#1b1540">
+<style>
+ body{font-family:system-ui,Tahoma,sans-serif;background:#f4f3f8;color:#1b1540;max-width:480px;margin:auto;padding:16px;text-align:center}
+ ul{list-style:none;padding:0}
+ li{display:flex;justify-content:space-between;background:#fff;margin:8px 0;padding:14px 18px;border-radius:10px;font-size:1.2rem}
+ img{max-width:100%}
+</style>
+</head>
+<body>
+<h1>مواقيت الصلاة</h1>
+<p><button id="prev">السابق</button> <input type="date" id="pick"> <button id="next">التالي</button></p>
+<h2 id="date">جاري التحميل…</h2>
+<p id="event"></p>
+<ul id="times"></ul>
+<img id="img" alt="صورة التقويم الأصلية" hidden>
+<p>المصدر: <a href="https://www.taqweemalhadee.com/">تقويم الهادي</a></p>
+<script>
+const NAMES={fajr:"الفجر",sunrise:"الشروق",dhuhr:"الظهر",asr:"العصر",maghrib:"المغرب",isha:"العشاء"};
+const $=id=>document.getElementById(id);
+const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Bahrain"}).format(new Date());
+let db={};
+function show(date){
+  const d=db[date];
+  $("times").replaceChildren(); $("event").textContent=""; $("img").hidden=true;
+  if(!d){$("date").textContent="لا توجد بيانات لهذا اليوم";return;}
+  $("date").textContent=`${d.weekday} ${d.hijri_day} ${d.hijri_month} — ${d.date}`;
+  $("event").textContent=d.event;
+  for(const [k,n] of Object.entries(NAMES)){
+    const li=document.createElement("li");
+    li.append(Object.assign(document.createElement("span"),{textContent:n}),
+              Object.assign(document.createElement("b"),{textContent:d[k],dir:"ltr"}));
+    $("times").append(li);
+  }
+  $("img").src=`images/${date}.jpg`; $("img").hidden=false;
+}
+function move(n){
+  const d=new Date(($("pick").value||today)+"T00:00:00Z");
+  d.setUTCDate(d.getUTCDate()+n);
+  $("pick").value=d.toISOString().slice(0,10); show($("pick").value);
+}
+$("pick").value=today;
+$("pick").onchange=()=>show($("pick").value);
+$("prev").onclick=()=>move(-1); $("next").onclick=()=>move(1);
+fetch("data.json",{cache:"no-store"}).then(r=>r.json()).then(j=>{db=j;show($("pick").value);})
+ .catch(()=>$("date").textContent="تعذر تحميل البيانات");
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
