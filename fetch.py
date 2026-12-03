@@ -44,6 +44,25 @@ def ocr(img, b, lang="eng", chars=None):
     cfg = "--psm 7" + (f" -c tessedit_char_whitelist={chars}" if chars else "")
     return pytesseract.image_to_string(c, lang=lang, config=cfg).strip()
 
+def read_hijri_day(img):
+    """يقص حول الرقم بالضبط ويصوّت بين عدة طرق قراءة"""
+    w, h = img.size
+    b = HIJRI_DAY
+    c = img.crop((int(b[0]*w), int(b[1]*h), int(b[2]*w), int(b[3]*h)))
+    c = c.point(lambda p: 0 if p < 90 else 255)  # الرقم أسود والخلفية رمادية
+    bbox = ImageOps.invert(c).getbbox()
+    if not bbox:
+        return ""
+    c = ImageOps.expand(c.crop(bbox), border=25, fill=255)
+    votes = []
+    for scale in (1, 2):
+        big = c.resize((c.width*scale, c.height*scale), Image.LANCZOS)
+        for psm in (7, 8, 6, 13, 10):
+            t = pytesseract.image_to_string(big, config=f"--psm {psm} -c tessedit_char_whitelist=0123456789").strip()
+            if t.isdigit() and 1 <= int(t) <= 30:
+                votes.append(t)
+    return max(votes, key=votes.count) if votes else ""
+
 def parse(img, date):
     img = img.convert("L")
     times, errors = {}, []
@@ -57,9 +76,9 @@ def parse(img, date):
     if errors:  # لا ننشر وقت صلاة مشكوك فيه
         raise ValueError("قراءة غير صحيحة -> " + ", ".join(errors))
     month = difflib.get_close_matches(ocr(img, HIJRI_MONTH, "ara"), MONTHS, n=1, cutoff=0.6)
-    day = ocr(img, HIJRI_DAY, chars="0123456789")
-    if not month or not day.isdigit() or not 1 <= int(day) <= 30:
-        raise ValueError("تعذرت قراءة التاريخ الهجري")
+    day = read_hijri_day(img)
+    if not month or not day:
+        raise ValueError(f"تعذرت قراءة التاريخ الهجري (اليوم '{day}' الشهر {month})")
     return {
         "date": date.isoformat(),
         "weekday": DAYS[date.weekday()],

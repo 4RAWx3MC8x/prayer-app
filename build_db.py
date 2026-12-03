@@ -74,6 +74,14 @@ def main(start, end):
     db.row_factory = sqlite3.Row
     out = {r["date"]: dict(r) for r in db.execute("SELECT * FROM days ORDER BY date")}
     pathlib.Path("data.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+    # فحص التسلسل: اليوم الهجري لازم يزيد واحد، أو يرجع 1 بعد 29 أو 30
+    prev = None
+    for key, r in out.items():
+        cur = (dt.date.fromisoformat(key), int(r["hijri_day"]))
+        if prev and (cur[0] - prev[0]).days == 1:
+            if not (cur[1] == prev[1] + 1 or (cur[1] == 1 and prev[1] >= 29)):
+                print("راجع التاريخ الهجري:", prev[0], prev[1], "->", cur[0], cur[1])
+        prev = cur
     pathlib.Path("failed.txt").write_text("\n".join(failed), encoding="utf-8")
     if failed and len(failed) == (end - start).days + 1:
         sys.exit("كل الأيام فشلت")  # تظهر المهمة حمراء في GitHub
